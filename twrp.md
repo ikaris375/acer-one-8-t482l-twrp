@@ -54,4 +54,12 @@
 - Created device tree makefiles at repository root:
   - `Android.mk`, `AndroidProducts.mk`, `BoardConfig.mk`, `device.mk`, `twrp_T482L.mk`, `system.prop`, `vendorsetup.sh`, `README.md`, `.gitignore`.
 - Initialized Git and configured remote `https://github.com/ikaris375/acer-one-8-t482l-twrp.git`.
-- **Status**: Tree ready for TWRP 11 build (`twrp_T482L-eng`). On-device testing pending build.
+- Removed obsolete `vendorsetup.sh` (`COMMON_LUNCH_CHOICES` in `AndroidProducts.mk` handles lunch targets).
+- Fixed duplicate `android.hardware.health@2.1.xml` target conflict by removing `recovery/root/vendor/etc/vintf/manifest/android.hardware.health@2.1.xml` (already provided by `android.hardware.health@2.1-service`).
+- Fixed `dtb.img` ninja rule by renaming `prebuilt/dtb.img` -> `prebuilt/dtb.dtb` and using `BOARD_PREBUILT_DTBIMAGE_DIR := $(DEVICE_PATH)/prebuilt` in `BoardConfig.mk` (matching AOSP 11 `build/make/core/Makefile`).
+- Built `twrp_T482L-eng` locally with `mka recoveryimage -j10` in `07:46` (`#### build completed successfully ####`).
+- **Output Image**: `twrp-T482L-4.9-built.img` (copied from `twrp_aosp/out/target/product/T482L/recovery.img`)
+  - Size: 28 MB (`rsize=19286833`, `ksize=9378369`, `rec_dtbo_size=42108`, `dtb_size=92237`, `header_ver=2`, `dtb_addr=0x41f78000`)
+  - SHA-256: `9cf9c22a7c873bdc66399f126a2baa5aad2b614442a8cc0747ef71a8a9376cf1`
+  - Verified `recovery/root/`: `init.recovery.{mt8766,microtrust,usb}.rc`, `recovery.fstab`, `twrp.flags`, `fastbootd`, `libhidltransport.so`, `teei_daemon`, `keymaster@3.0`, `gatekeeper@1.0`, `prop.default` (`ro.hardware=mt8766`, `ro.crypto.volume.filenames_mode=aes-256-cts`, `ro.sys.usb.storage.type=mtp`).
+- **Status**: Ready to flash (`fastboot flash recovery twrp-T482L-4.9-built.img`). On-device hardware testing (touch, MTP, SD/USB-OTG, FBE decryption) pending user flash.
