@@ -1,0 +1,2 @@
+add_lunch_combo twrp_T482L-userdebug
+add_lunch_combo twrp_T482L-eng

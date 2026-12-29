@@ -1,0 +1,6 @@
+# Local reference images (do not push 32MB binaries)
+/boot.img
+/recovery.img
+*.swp
+*~
+.DS_Store
