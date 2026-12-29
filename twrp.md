@@ -62,4 +62,33 @@
   - Size: 28 MB (`rsize=19286833`, `ksize=9378369`, `rec_dtbo_size=42108`, `dtb_size=92237`, `header_ver=2`, `dtb_addr=0x41f78000`)
   - SHA-256: `9cf9c22a7c873bdc66399f126a2baa5aad2b614442a8cc0747ef71a8a9376cf1`
   - Verified `recovery/root/`: `init.recovery.{mt8766,microtrust,usb}.rc`, `recovery.fstab`, `twrp.flags`, `fastbootd`, `libhidltransport.so`, `teei_daemon`, `keymaster@3.0`, `gatekeeper@1.0`, `prop.default` (`ro.hardware=mt8766`, `ro.crypto.volume.filenames_mode=aes-256-cts`, `ro.sys.usb.storage.type=mtp`).
-- **Status**: Ready to flash (`fastboot flash recovery twrp-T482L-4.9-built.img`). On-device hardware testing (touch, MTP, SD/USB-OTG, FBE decryption) pending user flash.
+- **Boot Test #1 Result**: `fastboot flash recovery` + `fastboot boot` failed to boot into TWRP.
+  - **Root Cause**: `BOARD_MKBOOTIMG_ARGS` omitted `--kernel_offset $(BOARD_KERNEL_OFFSET)`, causing `mkbootimg` to default to `0x00008000` (`kaddr=0x40008000`) instead of `0x00080000` (`kaddr=0x40080000` as in working `recovery.img` and stock `boot.img`).
+  - **Fix**: Added `--kernel_offset $(BOARD_KERNEL_OFFSET)` to `BOARD_MKBOOTIMG_ARGS` in `BoardConfig.mk`, and added `libkeymaster3device` + `libpuresoftkeymasterdevice` to `PRODUCT_PACKAGES` in `device.mk` (matching working `recovery.img`).
+- **Boot Test #2 Result**:
+  - `recovery` booted into **TWRP 3.7.0_11-0** (`Linux 4.9.190+`).
+  - **MTP**: Working (`sys.usb.config=mtp,adb`, `sys.usb.state=mtp,adb`, `/dev/mtp_usb`, mounted on host as `mtp://acer_Acer_One_8_T4-82L_0123456789ABCDEF/`).
+  - **Decryption**: Failed (`ro.crypto.state=encrypted`, `/sdcard` filenames still encrypted).
+    - **Root Cause**: `android.hardware.keymaster@3.0-service` exited in a loop with `Could not get passthrough implementation for android.hardware.keymaster@3.0::IKeymasterDevice/default.` because `vendor/lib64/hw/android.hardware.keymaster@3.0-impl.so` was missing from `recovery/root/vendor/lib64/hw/`.
+  - **Fixes**:
+    - Pulled `android.hardware.keymaster@3.0-impl.so` from stock `/vendor/lib64/hw/` into `recovery/root/vendor/lib64/hw/`.
+    - Set `TW_DEVICE_VERSION := ikaris` in `BoardConfig.mk` so TWRP displays `3.7.0_11-ikaris`.
+    - **Root Cause (Part 2)**: In Test #3 (`3.7.0_11-ikaris`), `android.hardware.keymaster@3.0-service` failed `dlopen(android.hardware.keymaster@3.0-impl.so)` due to missing symbol `_ZNK9keymaster21EcdsaOperationFactory15CreateOperationEONS_3KeyERKNS_16AuthorizationSetEP17keymaster_error_t` in Android 11's `libkeymaster_portable.so`.
+    - **Fix (Part 2)**: Pulled the matching Android 10 VNDK-29 libraries (`libkeymaster_messages.so`, `libkeymaster_portable.so`, `libpuresoftkeymasterdevice.so`, `libsoftkeymasterdevice.so`) from stock `/system/lib64/vndk-29/` into `recovery/root/vendor/lib64/`.
+    - **Root Cause (Part 3)**: Recovery's default linker namespace searched `/system/lib64` before `/vendor/lib64`, still loading Android 11's `libkeymaster_portable.so`. Verified live that `LD_LIBRARY_PATH=/vendor/lib64:/system/lib64` makes `android.hardware.keymaster@3.0-service` stay running cleanly on `binder_ioctl_write_read`.
+    - **Fix (Part 3)**: Added `setenv LD_LIBRARY_PATH /vendor/lib64:/system/lib64` to `service keymaster-3-0` and `service gatekeeper-1-0` in `recovery/root/init.recovery.mt8766.rc`.
+    - **Root Cause (Part 4)**: In Test #5, `keymaster-3-0`, `gatekeeper-1-0`, and `teei_daemon` all ran cleanly (`TEEI_BOOT_OK`), and `ro.twrp.version=3.7.0_11-ikaris` + `/dev/block/mapper/{system,vendor,product}` + MTP worked, but `fscrypt_initialize_systemwide_keys` failed with `Invalid file contents encryption mode: aes-256-xts\r` because `recovery.fstab` and `twrp.flags` had CRLF (`\r\n`) line endings from the unpacked reference image.
+    - **Fix (Part 4)**: Converted `recovery/root/system/etc/recovery.fstab` and `recovery/root/system/etc/twrp.flags` to Unix LF (`\n`) line endings.
+    - **Root Cause (Part 5)**: In Test #6, `android.hardware.keymaster@3.0::IKeymasterDevice/default` and `gatekeeper@1.0::IGatekeeper/default` both registered cleanly with `hwservicemanager`, and `fscrypt` found `/data/unencrypted/key`, but `IServiceManager::getService()` returned `nullptr` (`Check failed: serviceManager Could not retrieve ServiceManager`) because `/system/etc/vintf/manifest.xml` was missing from the recovery ramdisk.
+    - **Fix (Part 5)**: Copied `/system/etc/vintf/` (framework `manifest.xml`, compatibility matrices, and sub-manifests) from the working reference `recovery.img` into `recovery/root/system/etc/vintf/`.
+    - **Root Cause (Part 6)**: In Test #7, `recovery` booted cleanly without crashing, and `keymaster@3.0` + `gatekeeper@1.0` + `teei_daemon` all stayed running, but `android.hardware.keymaster@3.0-impl` logged `Could not find any keystore module, using software-only implementation.` because `vendor/lib64/hw/keystore.mt6761.so` (and `kmsetkey.{mt6761,default}.so`) were missing, so software keymaster couldn't unwrap the TEE-bound `/data/unencrypted/key`.
+    - **Fix (Part 6)**: Pulled `keystore.mt6761.so`, `kmsetkey.mt6761.so`, and `kmsetkey.default.so` from stock `/vendor/lib64/hw/` into `recovery/root/vendor/lib64/hw/`.
+- **Test #8 Result (PASSED)**:
+  - **Image**: `twrp-T482L-4.9-built.img` (`28,346 KB`, SHA-256 `59746bd57982d193bee9534f19748e2d542e947d36024d1b326e9ae0431ff7f9`)
+  - **Version**: `3.7.0_11-ikaris` (`Linux 4.9.190+`)
+  - **FBE Decryption**: **WORKING** (`twrp.decrypt.done=true`, `User 0 Decrypted Successfully!`, `SoftwareWrappedKeymaster2Device` `SECURITY_LEVEL: TRUSTED_ENVIRONMENT`, `/sdcard` folders `Android`, `DCIM`, `Download`, `TWRP`, etc. visible).
+  - **MTP & ADB**: **WORKING** (`sys.usb.state=mtp,adb`, mounted on host as `mtp://acer_Acer_One_8_T4-82L_0123456789ABCDEF/`).
+  - **Dynamic Partitions (NikGApps / Zip Flashing)**: **WORKING** (`twrp mount system`, `vendor`, `product` all mount/unmount cleanly via `/dev/block/mapper/`).
+  - **Note on Wipe Menu**: `system`, `vendor`, and `product` are logical partitions inside `super` and are intentionally hidden from TWRP's Wipe menu; ROM/GApps zips mount and flash them automatically.
+  - **Note on `/external_sd`**: Configured in `twrp.flags` (`/dev/block/mmcblk1p1` / `/dev/block/mmcblk1`) with `TW_INCLUDE_NTFS_3G := true`; no physical SD card was inserted during this test.
+- **Status**: Complete, verified on-device, and synced to `main`.

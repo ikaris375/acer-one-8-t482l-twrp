@@ -26,7 +26,9 @@ PRODUCT_PACKAGES += \
 # Keymaster / HIDL transport deps for vendor blobs
 PRODUCT_PACKAGES += \
     libhidltransport \
-    libhwbinder
+    libhwbinder \
+    libkeymaster3device \
+    libpuresoftkeymasterdevice
 
 # Copy recovery root files (init scripts, fstab, twrp.flags, ueventd.rc, vendor blobs)
 PRODUCT_COPY_FILES += \

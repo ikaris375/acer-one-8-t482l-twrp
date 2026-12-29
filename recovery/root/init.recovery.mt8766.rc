@@ -43,6 +43,7 @@ service keystore /system/bin/keystore /tmp/misc/keystore
     seclabel u:r:recovery:s0
 
 service gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service
+    setenv LD_LIBRARY_PATH /vendor/lib64:/system/lib64
     user root
     group root
     disabled
@@ -50,6 +51,7 @@ service gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service
     seclabel u:r:recovery:s0
         
 service keymaster-3-0 /vendor/bin/hw/android.hardware.keymaster@3.0-service
+    setenv LD_LIBRARY_PATH /vendor/lib64:/system/lib64
     user root                     
     group root drmrpc
     disabled
