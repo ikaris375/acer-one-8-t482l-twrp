@@ -96,4 +96,7 @@
     - `decrypt_pattern` -> `trydecrypt` -> `User 0 Decrypted Successfully!` -> `Data successfully decrypted` (`twrp.decrypt.done=true`).
     - `/sdcard` decrypted (`Alarms`, `Android`, `DCIM`, `Download`, `TWRP`, etc.).
     - `MTP` active (`sys.usb.state=mtp,adb`, mounted on host as `mtp://acer_Acer_One_8_T4-82L_0123456789ABCDEF/`).
-- **Status**: Complete, verified on-device (default & lockscreen FBE decryption, MTP, dynamic partition mounting), and synced to `main`.
+### 2026-12-30 — Touch-to-Wake Fix (`TW_NO_SCREEN_BLANK`)
+- **Issue**: When TWRP blanked the framebuffer (`FBIOBLANK`), MediaTek's `mtk-tpd` driver suspended touch (`tpd_fb_notifier_callback`), requiring the Power button to wake instead of single-tap touch.
+- **Fix**: Added `TW_NO_SCREEN_BLANK := true` to `BoardConfig.mk` (with verified `/sys/class/leds/lcd-backlight/brightness`, `max=255`) so TWRP dims backlight to 0 instead of blanking `fb`, keeping touch active for tap-to-wake.
+- **Status**: Built (`1db8af79bc0c86aaa9b8c405a6f4018975aef22c4c6e67f2d9d035f979232807`), flashed, and booted into TWRP `3.7.0_11-ikaris`; ready for tap-to-wake verification after screen timeout.
