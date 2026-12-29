@@ -91,4 +91,9 @@
   - **Dynamic Partitions (NikGApps / Zip Flashing)**: **WORKING** (`twrp mount system`, `vendor`, `product` all mount/unmount cleanly via `/dev/block/mapper/`).
   - **Note on Wipe Menu**: `system`, `vendor`, and `product` are logical partitions inside `super` and are intentionally hidden from TWRP's Wipe menu; ROM/GApps zips mount and flash them automatically.
   - **Note on `/external_sd`**: Configured in `twrp.flags` (`/dev/block/mmcblk1p1` / `/dev/block/mmcblk1`) with `TW_INCLUDE_NTFS_3G := true`; no physical SD card was inserted during this test.
-- **Status**: Complete, verified on-device, and synced to `main`.
+- **Test #9 Result — Lockscreen Pattern/PIN FBE Decryption (PASSED)**:
+  - After formatting `/data`, setting a lockscreen pattern/password in Android 10, and rebooting into TWRP `3.7.0_11-ikaris`:
+    - `decrypt_pattern` -> `trydecrypt` -> `User 0 Decrypted Successfully!` -> `Data successfully decrypted` (`twrp.decrypt.done=true`).
+    - `/sdcard` decrypted (`Alarms`, `Android`, `DCIM`, `Download`, `TWRP`, etc.).
+    - `MTP` active (`sys.usb.state=mtp,adb`, mounted on host as `mtp://acer_Acer_One_8_T4-82L_0123456789ABCDEF/`).
+- **Status**: Complete, verified on-device (default & lockscreen FBE decryption, MTP, dynamic partition mounting), and synced to `main`.
